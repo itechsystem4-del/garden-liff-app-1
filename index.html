@@ -87,7 +87,7 @@
                 </button>
                 <button type="button" id="cust-tab-orders" onclick="switchCustomerTab('orders')" class="flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-clipboard-list"></i> รายการงานของฉัน
-                    <span id="customer-order-count" class="bg-amber-500 text-white text-[11px] px-1.5 py-0.2 rounded-full">1</span>
+                    <span id="customer-order-count" class="bg-amber-500 text-white text-[11px] px-1.5 py-0.2 rounded-full">0</span>
                 </button>
             </div>
 
@@ -142,14 +142,12 @@
                     <div>
                         <div class="flex justify-between items-center mb-1">
                             <label class="text-xs text-slate-500">ตำบล / อำเภอ / จุดสังเกต</label>
-                            <button type="button" onclick="simulateGPS()" class="text-xs font-semibold text-farm-700 bg-farm-100 hover:bg-farm-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
-                                <i class="fa-solid fa-location-crosshairs"></i> ดึงพิกัด GPS
+                            <button type="button" onclick="getCurrentGPS()" class="text-xs font-semibold text-farm-700 bg-farm-100 hover:bg-farm-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                                <i class="fa-solid fa-location-crosshairs"></i> ดึงพิกัด GPS จริง
                             </button>
                         </div>
                         <input type="text" id="job-location" placeholder="เช่น ต.ลำโพ อ.บางบัวทอง จุดสังเกตติดคลอง" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
-                        <p id="gps-coords-text" class="text-[11px] text-farm-600 mt-1 hidden">
-                            <i class="fa-solid fa-check-circle"></i> แนบพิกัดแล้ว: 13.9245° N, 100.4128° E
-                        </p>
+                        <div id="gps-coords-box" class="text-[11px] text-farm-700 bg-farm-50 border border-farm-200 rounded-xl p-2 mt-1.5 hidden"></div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -327,7 +325,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'garden_liff_app_state_v2';
+        const STORAGE_KEY = 'garden_liff_app_state_v3';
 
         const APPROVED_PROVIDERS = [
             { phone: '0812345678', pin: '1234', name: 'ช่างเอก ทีมงานสวนอำเภอ', specialty: 'ตัดหญ้า • เคลียร์พื้นที่ • แต่งกิ่ง' },
@@ -351,7 +349,7 @@
                 loggedInProvider: null,
                 providerCredit: 500,
                 selectedTopupAmount: 300,
-                gpsAttached: false,
+                gpsData: null,
                 jobs: [
                     {
                         id: 'JOB-101',
@@ -360,6 +358,7 @@
                         areaText: '2 ไร่ (ปกติ)',
                         addressDetail: '45/2 หมู่ 3 ซอยสวนผัก',
                         location: 'ต.ลำโพ อ.บางบัวทอง',
+                        gps: null,
                         date: '2026-12-15',
                         time: 'ช่วงเช้า (08:00 - 12:00)',
                         customerName: 'คุณวิชัย',
@@ -378,6 +377,7 @@
                         areaText: '3 ไร่ (ค่อนข้างรก)',
                         addressDetail: 'แปลงที่ดินติดทางลูกรัง',
                         location: 'ต.วังหมี อ.วังน้ำเขียว',
+                        gps: null,
                         date: '2026-12-16',
                         time: 'ทั้งวัน / ตามตกลง',
                         customerName: 'คุณสมศรี',
@@ -502,11 +502,60 @@
             return total;
         }
 
-        function simulateGPS() {
-            state.gpsAttached = true;
+        function renderGpsPreview() {
+            const box = document.getElementById('gps-coords-box');
+            if (!state.gpsData) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            const { lat, lng, accuracy } = state.gpsData;
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span><i class="fa-solid fa-check-circle text-farm-600"></i> พิกัดจริง: <strong>${lat}, ${lng}</strong> (±${accuracy} ม.)</span>
+                    <button type="button" onclick="clearGPS()" class="text-red-600 underline text-[10px]">ล้างพิกัด</button>
+                </div>
+                <div class="mt-1 flex items-center justify-between">
+                    <span class="text-slate-500">ตรวจจุดบนแผนที่ให้ตรงกับที่อยู่จริง</span>
+                    <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" class="font-bold text-farm-700 underline">
+                        <i class="fa-solid fa-map-pin"></i> เปิดดูบนแผนที่
+                    </a>
+                </div>
+            `;
+        }
+
+        function clearGPS() {
+            state.gpsData = null;
             saveState();
-            document.getElementById('gps-coords-text').classList.remove('hidden');
-            showToast('แนบพิกัด GPS หน้างานเรียบร้อยแล้ว');
+            renderGpsPreview();
+            showToast('ล้างพิกัด GPS แล้ว ใช้ที่อยู่ในการนำทางแทน');
+        }
+
+        function getCurrentGPS() {
+            if (!navigator.geolocation) {
+                showToast('เบราว์เซอร์ไม่รองรับ GPS กรุณากรอกที่อยู่ให้ชัดเจน', 'error');
+                return;
+            }
+            showToast('กำลังดึงพิกัด GPS ปัจจุบัน...');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = Number(pos.coords.latitude.toFixed(6));
+                    const lng = Number(pos.coords.longitude.toFixed(6));
+                    const accuracy = Math.max(1, Math.round(pos.coords.accuracy));
+                    state.gpsData = { lat, lng, accuracy };
+                    saveState();
+                    renderGpsPreview();
+                    showToast(`ดึงพิกัดสำเร็จ (±${accuracy} ม.) ตรวจที่อยู่ให้ตรงกันครับ`);
+                },
+                (err) => {
+                    const msg = err.code === 1
+                        ? 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ Location หรือกรอกที่อยู่แทน'
+                        : 'ดึงพิกัดไม่สำเร็จ กรุณากรอกที่อยู่และจุดสังเกตให้ชัดเจน';
+                    showToast(msg, 'error');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
         }
 
         function submitCustomerOrder(e) {
@@ -518,6 +567,8 @@
             const price = calculateEstimate();
             const gpFee = Math.round(price * 0.1);
 
+            const gpsCoords = state.gpsData ? `${state.gpsData.lat},${state.gpsData.lng}` : null;
+
             const newJob = {
                 id: 'JOB-' + Math.floor(100 + Math.random() * 900),
                 serviceId: srv.id,
@@ -525,6 +576,7 @@
                 areaText: `${amt} ${unitText} (${condText})`,
                 addressDetail: document.getElementById('job-address-detail').value.trim(),
                 location: document.getElementById('job-location').value.trim(),
+                gps: gpsCoords,
                 date: document.getElementById('job-date').value,
                 time: document.getElementById('job-time').value,
                 customerName: document.getElementById('cust-name').value.trim(),
@@ -538,12 +590,12 @@
             };
 
             state.jobs.unshift(newJob);
-            state.gpsAttached = false;
+            state.gpsData = null;
             saveState();
 
             e.target.reset();
             document.getElementById('job-date').valueAsDate = new Date();
-            document.getElementById('gps-coords-text').classList.add('hidden');
+            renderGpsPreview();
             calculateEstimate();
 
             showToast(`ส่งคำขอ ${newJob.id} เรียบร้อยแล้ว!`);
@@ -568,6 +620,7 @@
                     </div>
                     <div class="text-sm font-bold text-slate-800">${job.areaText} — ${formatMoney(job.price)}</div>
                     <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
+                    ${job.gps ? `<div class="text-[11px] text-farm-700"><i class="fa-solid fa-crosshairs mr-1"></i>พิกัด GPS: ${job.gps}</div>` : ''}
                     <div class="text-xs text-slate-500"><i class="fa-regular fa-calendar mr-1"></i>${job.date} • ${job.time}</div>
                     ${isTaken ? `<div class="text-xs bg-farm-50 text-farm-800 p-2 rounded-xl font-medium">ช่างผู้รับงาน: ${job.providerName} (${job.providerPhone})</div>` : ''}
                 </div>`;
@@ -665,6 +718,7 @@
                     </div>
                     <div class="text-xs text-slate-700 font-medium">${job.areaText} • ${job.date} (${job.time})</div>
                     <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
+                    ${job.gps ? `<div class="text-[11px] text-farm-700"><i class="fa-solid fa-crosshairs mr-1"></i>แนบพิกัด GPS: ${job.gps}</div>` : ''}
                     ${job.note ? `<div class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg">หมายเหตุ: ${job.note}</div>` : ''}
                     <button type="button" onclick="acceptJob('${job.id}')" class="w-full py-2.5 bg-farm-600 hover:bg-farm-700 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-hand-pointer"></i> รับงานนี้ (หักเครดิต ${formatMoney(job.gpFee)})
@@ -673,7 +727,11 @@
             `).join('') : `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500">ไม่มีงานใหม่รอรับในขณะนี้</div>`;
 
             document.getElementById('provider-myjobs-list').innerHTML = myJobs.length ? myJobs.map(job => {
-                const mapQuery = encodeURIComponent(`${job.addressDetail} ${job.location}`);
+                const addrNavUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${job.addressDetail} ${job.location}`)}`;
+                const gpsNavUrl = job.gps
+                    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(job.gps)}`
+                    : null;
+
                 return `<div class="bg-white p-4 rounded-2xl border border-farm-200 shadow-sm space-y-2">
                     <div class="flex justify-between items-center">
                         <span class="text-xs font-bold text-farm-800">#${job.id} • ${job.serviceName}</span>
@@ -682,9 +740,14 @@
                     <div class="text-xs text-slate-700">ลูกค้า: <strong>${job.customerName}</strong> • โทร <a href="tel:${job.customerPhone}" class="text-farm-700 underline font-semibold">${job.customerPhone}</a></div>
                     <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
                     <div class="text-xs text-slate-500">${job.date} • ${job.time}</div>
-                    <a href="https://www.google.com/maps/search/?api=1&query=${mapQuery}" target="_blank" class="inline-flex items-center gap-1 text-xs font-semibold text-farm-700 bg-farm-50 px-3 py-1.5 rounded-lg border border-farm-200">
-                        <i class="fa-solid fa-map-location-dot"></i> เปิดแผนที่นำทาง
-                    </a>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        ${gpsNavUrl ? `<a href="${gpsNavUrl}" target="_blank" class="inline-flex items-center gap-1 text-xs font-semibold text-white bg-farm-600 hover:bg-farm-700 px-3 py-1.5 rounded-lg">
+                            <i class="fa-solid fa-crosshairs"></i> นำทางตามพิกัด GPS
+                        </a>` : ''}
+                        <a href="${addrNavUrl}" target="_blank" class="inline-flex items-center gap-1 text-xs font-semibold text-farm-700 bg-farm-50 px-3 py-1.5 rounded-lg border border-farm-200">
+                            <i class="fa-solid fa-map-location-dot"></i> นำทางตามที่อยู่
+                        </a>
+                    </div>
                 </div>`;
             }).join('') : `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500">ยังไม่มีงานที่คุณรับไว้</div>`;
         }
@@ -761,6 +824,7 @@
 
         function renderAll() {
             renderServiceOptions();
+            renderGpsPreview();
             calculateEstimate();
             renderCustomerOrders();
             renderProviderSection();
