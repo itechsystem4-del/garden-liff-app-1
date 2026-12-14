@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เรียกช่างสวน - บริการงานสวนและรถไถระดับอำเภอ</title>
+    <!-- โหลด Tailwind CSS สำหรับตกแต่ง UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- โหลดฟอนต์ Prompt / Inter เพื่อให้อ่านง่าย สบายตา -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        farm: {
+                            50: '#f2fbf5',
+                            100: '#e1f6e8',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        },
+                        amberbtn: {
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #e5e7eb;
+            font-family: 'Prompt', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* ซ่อน Scrollbar แต่ยังเลื่อนได้ลื่นไหล */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* แอนิเมชันแจ้งเตือน Toast */
+        @keyframes slideDown {
+            from { transform: translate(-50%, -100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideDown 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex justify-center min-h-screen bg-slate-200 text-slate-800">
+
+    <!-- กรอบจำลองหน้าจอมือถือ (Mobile-first LIFF Container) -->
+    <div id="app-shell" class="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl flex flex-col relative overflow-x-hidden">
+        
+        <!-- กล่องแจ้งเตือนแบบ Custom Toast (แทน alert) -->
+        <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none"></div>
+
+        <!-- Header & Role Switcher (แถบสลับโหมดด้านบน) -->
+        <header class="bg-farm-800 text-white pt-4 pb-3 px-4 sticky top-0 z-30 shadow-md rounded-b-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 bg-white/15 backdrop-blur rounded-xl flex items-center justify-center text-amber-300 text-xl border border-white/20">
+                        <i class="fa-solid fa-tractor"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold leading-tight tracking-wide flex items-center gap-1.5">
+                            เรียกช่างสวน
+                            <span class="text-[10px] bg-amber-500 text-slate-900 font-bold px-1.5 py-0.5 rounded-md uppercase">LIFF</span>
+                        </h1>
+                        <p class="text-xs text-farm-100 flex items-center gap-1">
+                            <i class="fa-solid fa-location-dot text-amber-400"></i> โซนอำเภอนำร่อง • บริการในพื้นที่
+                        </p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span id="line-user-badge" class="inline-flex items-center gap-1 text-[11px] bg-farm-900/70 px-2.5 py-1 rounded-full border border-farm-600">
+                        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span> LINE เชื่อมต่อแล้ว
+                    </span>
+                </div>
+            </div>
+
+            <!-- ปุ่มสลับบทบาท (Role Switcher) -->
+            <div class="grid grid-cols-2 gap-1.5 bg-farm-900/80 p-1 rounded-xl border border-farm-700">
+                <button id="btn-role-customer" onclick="switchRole('customer')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-white text-farm-900 shadow">
+                    <i class="fa-solid fa-user"></i> สำหรับลูกค้า
+                </button>
+                <button id="btn-role-provider" onclick="switchRole('provider')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-farm-100 hover:text-white">
+                    <i class="fa-solid fa-helmet-safety"></i> สำหรับช่างรับงาน
+                </button>
+            </div>
+        </header>
+
+        <!-- ========================================================= -->
+        <!-- 1. โหมดสำหรับลูกค้า (CUSTOMER VIEW)                        -->
+        <!-- ========================================================= -->
+        <main id="view-customer" class="flex-1 p-4 pb-24 space-y-5">
+            
+            <!-- แถบสร้างความน่าเชื่อถือในพื้นที่ -->
+            <div class="bg-gradient-to-r from-farm-700 to-farm-600 rounded-2xl p-3.5 text-white shadow-sm flex items-center justify-between">
+                <div class="space-y-1">
+                    <div class="inline-flex items-center gap-1 text-xs font-medium bg-black/20 px-2 py-0.5 rounded-full text-amber-200">
+                        <i class="fa-solid fa-shield-halved"></i> คัดกรองช่างตัวจริงในอำเภอ
+                    </div>
+                    <h2 class="text-base font-bold">จองคิวงานสวน & รถไถ ง่ายใน 1 นาที</h2>
+                    <p class="text-xs text-farm-50">ประเมินราคาเบื้องต้นทันที • ส่งรูปงานก่อน-หลังชัดเจน</p>
+                </div>
+                <div class="text-3xl text-white/90 pl-2">
+                    <i class="fa-solid fa-seedling"></i>
+                </div>
+            </div>
+
+            <!-- แถบสลับหน้าย่อยของลูกค้า (จองงานใหม่ / ติดตามคิวงานของฉัน) -->
+            <div class="flex border-b border-slate-200 text-sm font-semibold">
+                <button id="cust-tab-book" onclick="switchCustomerTab('book')" class="flex-1 pb-2.5 border-b-2 border-farm-600 text-farm-700 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-plus-circle"></i> เรียกช่าง / จองงาน
+                </button>
+                <button id="cust-tab-orders" onclick="switchCustomerTab('orders')" class="flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-list"></i> รายการงานของฉัน
+                    <span id="customer-order-count" class="bg-amber-500 text-white text-[11px] px-1.5 py-0.2 rounded-full">1</span>
+                </button>
+            </div>
+
+            <!-- ฟอร์มจองงานลูกค้า -->
+            <form id="booking-form" onsubmit="submitCustomerOrder(event)" class="space-y-4">
+                
+                <!-- ขั้นตอนที่ 1: เลือกประเภทบริการ -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <label class="block text-sm font-bold text-slate-800 mb-2.5">
+                        1. เลือกประเภทงานที่ต้องการ <span class="text-red-500">*</span>
+                    </label>
+                    <div class="grid grid-cols-2 gap-2.5" id="service-options">
+                        <!-- ปุ่มตัวเลือกบริการจะถูกสร้าง/ควบคุมผ่าน JS -->
+                    </div>
+                </div>
+
+                <!-- ขั้นตอนที่ 2: ขนาดพื้นที่และตัวคำนวณราคาประเมิน -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">
+                        2. ขนาดพื้นที่โดยประมาณ <span class="text-red-500">*</span>
+                    </label>
+                    
+                    <div class="flex gap-2">
+                        <div class="w-1/2">
+                            <label class="text-xs text-slate-500 mb-1 block">จำนวนพื้นที่</label>
+                            <input type="number" id="area-amount" min="0.5" step="0.5" value="1" oninput="calculateEstimate()" required
+                                class="w-full px-3 py-2.5 text-base font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 focus:border-farm-500 outline-none">
+                        </div>
+                        <div class="w-1/2">
+                            <label class="text-xs text-slate-500 mb-1 block">หน่วยวัด</label>
+                            <select id="area-unit" onchange="calculateEstimate()"
+                                class="w-full px-3 py-2.5 text-base font-medium border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-farm-500 outline-none">
+                                <option value="rai">ไร่ (400 ตร.ว.)</option>
+                                <option value="ngan">งาน (100 ตร.ว.)</option>
+                                <option value="sqw">ตารางวา</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- สภาพหน้างาน (ตัวคูณความยากง่าย) -->
+                    <div>
+                        <label class="text-xs text-slate-500 mb-1 block">สภาพความรก / ความยากง่ายหน้างาน</label>
+                        <select id="area-condition" onchange="calculateEstimate()"
+                            class="w-full px-3 py-2.5 text-sm font-medium border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-farm-500 outline-none">
+                            <option value="1">ปกติ (หญ้าทั่วไป / พื้นที่โล่ง)</option>
+                            <option value="1.3">ค่อนข้างรก (หญ้าสูงท่วมเอว / กิ่งไม้หนา)</option>
+                            <option value="1.6">รกทึบมาก (ไม้พุ่ม / ตอไม้ / ต้องเคลียร์หนัก)</option>
+                        </select>
+                    </div>
+
+                    <!-- กล่องแสดงราคาประเมินเรียลไทม์ -->
+                    <div class="bg-farm-50 border border-farm-200 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-farm-800 font-medium">ราคาประเมินเบื้องต้น</p>
+                            <p class="text-[11px] text-slate-500" id="rate-description">อิงเรทมาตรฐานในอำเภอ</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="estimated-price-display" class="text-2xl font-bold text-farm-700">฿1,200</span>
+                            <span class="block text-[10px] text-slate-500">ชำระหลังจบงาน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ขั้นตอนที่ 3: พิกัดหน้างาน & วันเวลา -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">
+                        3. พิกัดหน้างาน และวันนัดหมาย <span class="text-red-500">*</span>
+                    </label>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs text-slate-500">ตำบล / จุดสังเกตใกล้เคียง</label>
+                            <button type="button" onclick="simulateGPS()" class="text-xs font-semibold text-farm-700 bg-farm-100 hover:bg-farm-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                                <i class="fa-solid fa-location-crosshairs"></i> ดึงพิกัด GPS ปัจจุบัน
+                            </button>
+                        </div>
+                        <input type="text" id="job-location" placeholder="เช่น ต.ท่าอิฐ ซอยวัดแสงสิริธรรม" required
+                            class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
+                        <p id="gps-coords-text" class="text-[11px] text-farm-600 mt-1 hidden">
+                            <i class="fa-solid fa-check-circle"></i> แนบพิกัดแล้ว: 13.9012° N, 100.4785° E
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-xs text-slate-500 mb-1 block">วันที่ต้องการ</label>
+                            <input type="date" id="job-date" required
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-500 mb-1 block">ช่วงเวลา</label>
+                            <select id="job-time" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-farm-500 outline-none">
+                                <option value="ช่วงเช้า (08:00 - 12:00)">ช่วงเช้า (08:00-12:00)</option>
+                                <option value="ช่วงบ่าย (13:00 - 17:00)">ช่วงบ่าย (13:00-17:00)</option>
+                                <option value="ทั้งวัน / ตามตกลง">ทั้งวัน / ตามตกลง</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ขั้นตอนที่ 4: ข้อมูลติดต่อลูกค้า -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">
+                        4. ข้อมูลผู้ติดต่อ <span class="text-red-500">*</span>
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="text-xs text-slate-500 mb-1 block">ชื่อผู้ติดต่อ</label>
+                            <input type="text" id="cust-name" placeholder="เช่น คุณสมชาย" required
+                                class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-500 mb-1 block">เบอร์โทรศัพท์ (สำหรับช่างโทรหา)</label>
+                            <input type="tel" id="cust-phone" placeholder="08X-XXX-XXXX" required
+                                class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-500 mb-1 block">รายละเอียดเพิ่มเติม (ถ้ามี)</label>
+                        <input type="text" id="job-note" placeholder="เช่น รถกระบะเข้าถึงหน้าแปลงได้, มีสุนัขในบ้าน"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-farm-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- ปุ่มกดส่งคำขอเรียกช่าง -->
+                <button type="submit" class="w-full py-3.5 px-4 bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-900 font-bold text-base rounded-2xl shadow-lg shadow-amber-500/30 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-paper-plane"></i> ส่งคำขอเรียกช่างทันที
+                </button>
+            </form>
+
+            <!-- รายการติดตามสถานะงานของลูกค้า (ซ่อนไว้จนกว่าจะกดแท็บหรือเพิ่งจองเสร็จ) -->
+            <div id="customer-orders-list" class="hidden space-y-3">
+                <!-- การ์ดรายการงานของลูกค้าจะถูก Render ที่นี่ -->
+            </div>
+
+        </main>
+
+
+        <!-- ========================================================= -->
+        <!-- 2. โหมดสำหรับผู้ให้บริการ / ช่าง (PROVIDER VIEW)           -->
+        <!-- ========================================================= -->
+        <main id="view-provider" class="hidden flex-1 p-4 pb-24 space-y-4">
+            
+            <!-- การ์ดกระเป๋าเครดิตช่าง (Prepaid Credit Wallet) -->
+            <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-farm-900 text-white rounded-2xl p-4 shadow-lg border border-slate-700">
+                <div class="flex justify-between items-start mb-3">
+                    <div>
+                        <span class="text-xs text-slate-300 flex items-center gap-1">
+                            <i class="fa-solid fa-wallet text-amber-400"></i> กระเป๋าเครดิตช่าง (Prepaid Credit)
+                        </span>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="provider-credit-balance" class="text-3xl font-bold text-amber-400">฿500</span>
+                            <span class="text-xs text-slate-300">บาท</span>
+                        </div>
+                    </div>
+                    <button onclick="openTopupModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs px-3 py-2 rounded-xl shadow flex items-center gap-1.5 transition active:scale-95">
+                        <i class="fa-solid fa-qrcode"></i> เติมเครดิต
+                    </button>
+                </div>
+                
+                <div class="bg-white/10 rounded-xl p-2.5 text-xs flex items-center justify-between text-slate-200">
+                    <span><i class="fa-solid fa-circle-info text-amber-300 mr-1"></i> หักค่าคอมมิชชั่น GP <strong>10%</strong> เมื่อกดรับงาน</span>
+                    <span class="text-green-300 font-semibold">รับเงินสดจากลูกค้า 100%</span>
+                </div>
+            </div>
+
+            <!-- แท็บสลับดู "งานใหม่ในอำเภอ" กับ "งานของฉัน" -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-200/80 p-1 rounded-xl">
+                <button id="prov-tab-available" onclick="switchProviderTab('available')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-farm-800 shadow-sm flex items-center justify-center gap-1.5">
+                    <span>งานใหม่รอรับ</span>
+                    <span id="badge-available-count" class="bg-red-500 text-white text-[11px] px-1.5 py-0.2 rounded-full">2</span>
+                </button>
+                <button id="prov-tab-myjobs" onclick="switchProviderTab('myjobs')" class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 flex items-center justify-center gap-1.5">
+                    <span>งานของฉัน</span>
+                    <span id="badge-myjobs-count" class="bg-farm-600 text-white text-[11px] px-1.5 py-0.2 rounded-full">1</span>
+                </button>
+            </div>
+
+            <!-- รายการงานใหม่ที่เปิดรับในอำเภอ -->
+            <div id="provider-available-list" class="space-y-3">
+                <!-- การ์ดงานใหม่จะถูก Render ด้วย JS -->
+            </div>
+
+            <!-- รายการงานที่ช่างรับแล้ว -->
+            <div id="provider-myjobs-list" class="hidden space-y-3">
+                <!-- การ์ดงานของฉันจะถูก Render ด้วย JS -->
+            </div>
+
+        </main>
+
+
+        <!-- ========================================================= -->
+        <!-- MODAL: เติมเครดิตช่าง (QR PromptPay จำลอง)                -->
+        <!-- ========================================================= -->
+        <div id="topup-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 animate-fade-in">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                    <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-qrcode text-farm-600"></i> เติมเครดิตเข้ากระเป๋าช่าง
+                    </h3>
+                    <button onclick="closeTopupModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-500">เลือกจำนวนเงินที่ต้องการเติม (ระบบจำลอง QR PromptPay ทดสอบเติมเครดิตได้ทันที)</p>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="selectTopupAmount(300)" class="topup-amt-btn py-2.5 rounded-xl border-2 border-farm-600 bg-farm-50 text-farm-800 font-bold text-sm" data-amt="300">+฿300</button>
+                    <button onclick="selectTopupAmount(500)" class="topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm" data-amt="500">+฿500</button>
+                    <button onclick="selectTopupAmount(1000)" class="topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm" data-amt="1000">+฿1,000</button>
+                </div>
+
+                <!-- กล่อง QR Code จำลอง -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center text-center space-y-2">
+                    <div class="bg-blue-900 text-white text-[10px] font-bold px-3 py-0.5 rounded-full tracking-wider">THAI QR PAYMENT</div>
+                    <div class="w-36 h-36 bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-center relative">
+                        <!-- SVG QR จำลอง -->
+                        <svg viewBox="0 0 100 100" class="w-full h-full text-slate-800 fill-current">
+                            <rect x="10" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="17" y="17" width="11" height="11"/>
+                            <rect x="65" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="72" y="17" width="11" height="11"/>
+                            <rect x="10" y="65" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="17" y="72" width="11" height="11"/>
+                            <rect x="45" y="12" width="10" height="10"/>
+                            <rect x="45" y="30" width="10" height="25"/>
+                            <rect x="12" y="45" width="25" height="10"/>
+                            <rect x="65" y="45" width="25" height="10"/>
+                            <rect x="45" y="65" width="15" height="25"/>
+                            <rect x="70" y="70" width="20" height="20"/>
+                        </svg>
+                    </div>
+                    <p class="text-xs text-slate-600">ยอดชำระ: <strong id="selected-topup-text" class="text-base text-farm-700">฿300</strong></p>
+                </div>
+
+                <button onclick="confirmTopup()" class="w-full py-3 bg-farm-600 hover:bg-farm-700 text-white font-bold rounded-xl shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i> จำลองโอนเงินสำเร็จ (เพิ่มเครดิต)
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Bar แสดงสถานะเชื่อมโยงข้อมูล Real-time ระหว่าง 2 ฝั่ง -->
+        <footer class="fixed bottom-0 w-full max-w-md bg-white border-t border-slate-200 px-4 py-2 text-[11px] text-slate-500 flex items-center justify-between z-20">
+            <span class="flex items-center gap-1.5">
+                <i class="fa-solid fa-rotate text-farm-600"></i> ข้อมูลซิงค์สดระหว่างฝั่งลูกค้า & ช่าง
+            </span>
+            <button onclick="resetDemoData()" class="text-slate-400 hover:text-red-500 underline">รีเซ็ตข้อมูลจำลอง</button>
+        </footer>
+
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT LOGIC (จำลองการทำงาน LIFF + ระบบรับงาน & เครดิต) -->
+    <!-- ========================================================= -->
+    <script>
+        // 1. ข้อมูลประเภทบริการและเรทราคาพื้นฐาน (ต่อ 1 ไร่)
+        const SERVICES = [
+            { id: 'grass', name: 'ตัดหญ้า', icon: 'fa-fan', baseRatePerRai: 1200, desc: 'ตัดหญ้าสะพายบ่า/รถเข็น เก็บขอบเรียบร้อย' },
+            { id: 'pruning', name: 'ตัดแต่งกิ่ง', icon: 'fa-tree', baseRatePerRai: 1500, desc: 'ตัดแต่งกิ่งไม้ทรงพุ่ม ไม้ผล หรือกิ่งพาดสายไฟ' },
+            { id: 'clearing', name: 'เคลียร์พื้นที่/ป่า', icon: 'fa-shovels', baseRatePerRai: 2500, desc: 'บุกเบิกที่ดินรกร้าง เคลียร์วัชพืชหนาแน่น' },
+            { id: 'tractor', name: 'บริการรถไถ', icon: 'fa-tractor', baseRatePerRai: 1000, desc: 'ไถพรวน ปรับหน้าดิน ยกร่องเตรียมปลูก' },
+            { id: 'labor', name: 'แรงงานคน', icon: 'fa-people-carry-box', baseRatePerRai: 800, desc: 'แรงงานขุดหลุม ขนย้าย ใส่ปุ๋ย งานสวนทั่วไป' }
+        ];
+
+        // 2. ข้อมูลเริ่มต้นของระบบ (State)
+        let state = {
+            currentRole: 'customer', // 'customer' | 'provider'
+            customerTab: 'book',     // 'book' | 'orders'
+            providerTab: 'available',// 'available' | 'myjobs'
+            selectedServiceId: 'grass',
+            providerCredit: 500,
+            selectedTopupAmount: 300,
+            jobs: [
+                {
+                    id: 'JOB-101',
+                    serviceId: 'grass',
+                    serviceName: 'ตัดหญ้า',
+                    areaText: '2 ไร่ (หญ้าทั่วไป)',
+                    location: 'ต.ท่าอิฐ ซอย 12 (ใกล้ตลาด)',
+                    date: '2026-12-15',
+                    time: 'ช่วงเช้า (08:00 - 12:00)',
+                    customerName: 'คุณวิชัย',
+                    customerPhone: '081-234-5678',
+                    note: 'มีที่จอดรถกระบะหน้าแปลง',
+                    price: 2400,
+                    status: 'open', // 'open' (รอช่างรับ), 'accepted' (รับงานแล้ว), 'working' (กำลังทำ), 'completed' (เสร็จสิ้น)
+                    isMyCustomerOrder: false
+                },
+                {
+                    id: 'JOB-102',
+                    serviceId: 'tractor',
+                    serviceName: 'บริการรถไถ',
+                    areaText: '3 ไร่ (ปรับหน้าดิน)',
+                    location: 'ต.บางรักน้อย หมู่ 4',
+                    date: '2026-12-16',
+                    time: 'ทั้งวัน / ตามตกลง',
+                    customerName: 'ลุงหมาย สวนทุเรียน',
+                    customerPhone: '089-876-5432',
+                    note: 'ขอรถไถใหญ่ผานพรวน',
+                    price: 3000,
+                    status: 'open',
+                    isMyCustomerOrder: false
+                },
+                {
+                    id: 'JOB-103',
+                    serviceId: 'clearing',
+                    serviceName: 'เคลียร์พื้นที่/ป่า',
+                    areaText: '1 งาน (รกทึบ)',
+                    location: 'ต.อ้อมเกร็ด ริมคลอง',
+                    date: '2026-12-14',
+                    time: 'ช่วงบ่าย (13:00 - 17:00)',
+                    customerName: 'คุณนภา',
+                    customerPhone: '086-555-9988',
+                    note: 'เคลียร์ที่ดินเปล่าหนีภาษี',
+                    price: 1000,
+                    status: 'working', // งานที่ช่างรับไว้แล้วและกำลังทำ
+                    isMyCustomerOrder: true
+                }
+            ]
+        };
+
+        // 3. เริ่มต้นทำงานเมื่อโหลดหน้าเว็บ
+        window.onload = function() {
+            // ตั้งค่าวันที่เริ่มต้นในฟอร์มเป็นวันพรุ่งนี้
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('job-date').value = tomorrow.toISOString().split('T')[0];
+
+            renderServiceOptions();
+            calculateEstimate();
+            renderAll();
+        };
+
+        // 4. ระบบแสดงข้อความแจ้งเตือน (Toast แทน alert)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-farm-800 text-white border-farm-500',
+                warning: 'bg-amber-600 text-white border-amber-300',
+                error: 'bg-red-600 text-white border-red-300'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                warning: 'fa-triangle-exclamation',
+                error: 'fa-circle-xmark'
+            };
+
+            toast.className = `toast-enter ${colors[type]} border-l-4 px-4 py-3 rounded-xl shadow-xl mb-2 flex items-center gap-2.5 text-sm font-medium`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i> <span>${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // 5. สลับโหมดบทบาท (ลูกค้า <-> ช่าง)
+        function switchRole(role) {
+            state.currentRole = role;
+            const btnCust = document.getElementById('btn-role-customer');
+            const btnProv = document.getElementById('btn-role-provider');
+            const viewCust = document.getElementById('view-customer');
+            const viewProv = document.getElementById('view-provider');
+
+            if (role === 'customer') {
+                btnCust.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-white text-farm-900 shadow';
+                btnProv.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-farm-100 hover:text-white';
+                viewCust.classList.remove('hidden');
+                viewProv.classList.add('hidden');
+            } else {
+                btnProv.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-amber-400 text-slate-900 shadow';
+                btnCust.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-farm-100 hover:text-white';
+                viewProv.classList.remove('hidden');
+                viewCust.classList.add('hidden');
+            }
+            renderAll();
+        }
+
+        // 6. สลับแท็บย่อยฝั่งลูกค้า
+        function switchCustomerTab(tab) {
+            state.customerTab = tab;
+            const tabBook = document.getElementById('cust-tab-book');
+            const tabOrders = document.getElementById('cust-tab-orders');
+            const form = document.getElementById('booking-form');
+            const list = document.getElementById('customer-orders-list');
+
+            if (tab === 'book') {
+                tabBook.className = 'flex-1 pb-2.5 border-b-2 border-farm-600 text-farm-700 flex items-center justify-center gap-1.5';
+                tabOrders.className = 'flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5';
+                form.classList.remove('hidden');
+                list.classList.add('hidden');
+            } else {
+                tabOrders.className = 'flex-1 pb-2.5 border-b-2 border-farm-600 text-farm-700 flex items-center justify-center gap-1.5';
+                tabBook.className = 'flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5';
+                form.classList.add('hidden');
+                list.classList.remove('hidden');
+                renderCustomerOrders();
+            }
+        }
+
+        // 7. สร้างตัวเลือกบริการในฟอร์มลูกค้า
+        function renderServiceOptions() {
+            const container = document.getElementById('service-options');
+            container.innerHTML = SERVICES.map(srv => {
+                const isSelected = srv.id === state.selectedServiceId;
+                return `
+                    <button type="button" onclick="selectService('${srv.id}')"
+                        class="p-3 rounded-xl border-2 text-left transition flex items-start gap-2.5 ${
+                            isSelected 
+                            ? 'border-farm-600 bg-farm-50 text-farm-900 shadow-xs' 
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-farm-300'
+                        }">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isSelected ? 'bg-farm-600 text-white' : 'bg-slate-100 text-slate-500'
+                        }">
+                            <i class="fa-solid ${srv.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold leading-tight">${srv.name}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">เริ่มต้น ฿${srv.baseRatePerRai.toLocaleString()}/ไร่</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectService(id) {
+            state.selectedServiceId = id;
+            renderServiceOptions();
+            calculateEstimate();
+        }
+
+        // 8. คำนวณราคาประเมินเรียลไทม์
+        function calculateEstimate() {
+            const service = SERVICES.find(s => s.id === state.selectedServiceId);
+            const amount = parseFloat(document.getElementById('area-amount').value) || 0;
+            const unit = document.getElementById('area-unit').value;
+            const multiplier = parseFloat(document.getElementById('area-condition').value) || 1;
+
+            // แปลงหน่วยเป็นไร่ (1 ไร่ = 4 งาน = 400 ตร.ว.)
+            let raiEquivalent = amount;
+            if (unit === 'ngan') raiEquivalent = amount / 4;
+            if (unit === 'sqw') raiEquivalent = amount / 400;
+
+            // ราคาขั้นต่ำ 500 บาท
+            let rawPrice = service.baseRatePerRai * raiEquivalent * multiplier;
+            let finalPrice = Math.max(500, Math.round(rawPrice / 50) * 50);
+
+            document.getElementById('estimated-price-display').textContent = `฿${finalPrice.toLocaleString()}`;
+            document.getElementById('rate-description').textContent = service.desc;
+            return finalPrice;
+        }
+
+        // 9. จำลองดึงพิกัด GPS
+        function simulateGPS() {
+            const locInput = document.getElementById('job-location');
+            const gpsText = document.getElementById('gps-coords-text');
+            if (!locInput.value.trim()) {
+                locInput.value = 'ต.ท่าอิฐ อ.ปากเกร็ด (ปักหมุดจาก GPS)';
+            }
+            gpsText.classList.remove('hidden');
+            showToast('ดึงพิกัดตำแหน่งปัจจุบันเรียบร้อยแล้ว', 'success');
+        }
+
+        // 10. ส่งคำขอเรียกช่าง (เชื่อมเข้าสู่ระบบฝั่งช่างทันที)
+        function submitCustomerOrder(e) {
+            e.preventDefault();
+            const service = SERVICES.find(s => s.id === state.selectedServiceId);
+            const amount = document.getElementById('area-amount').value;
+            const unitSelect = document.getElementById('area-unit');
+            const unitText = unitSelect.options[unitSelect.selectedIndex].text.split(' ')[0];
+            const condSelect = document.getElementById('area-condition');
+            const condText = condSelect.options[condSelect.selectedIndex].text.split(' ')[0];
+            
+            const price = calculateEstimate();
+            const newJob = {
+                id: 'JOB-' + Math.floor(104 + Math.random() * 890),
+                serviceId: service.id,
+                serviceName: service.name,
+                areaText: `${amount} ${unitText} (${condText})`,
+                location: document.getElementById('job-location').value,
+                date: document.getElementById('job-date').value,
+                time: document.getElementById('job-time').value,
+                customerName: document.getElementById('cust-name').value,
+                customerPhone: document.getElementById('cust-phone').value,
+                note: document.getElementById('job-note').value || '-',
+                price: price,
+                status: 'open',
+                isMyCustomerOrder: true
+            };
+
+            state.jobs.unshift(newJob);
+            showToast(`ส่งคำขอ ${newJob.id} สำเร็จ! งานเด้งไปฝั่งช่างแล้ว`, 'success');
+            
+            // สลับไปแท็บติดตามรายการงานของลูกค้าอัตโนมัติ
+            switchCustomerTab('orders');
+            renderAll();
+        }
+
+        // 11. Render รายการงานฝั่งลูกค้า
+        function renderCustomerOrders() {
+            const list = document.getElementById('customer-orders-list');
+            const myOrders = state.jobs.filter(j => j.isMyCustomerOrder);
+            document.getElementById('customer-order-count').textContent = myOrders.length;
+
+            if (myOrders.length === 0) {
+                list.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">ยังไม่มีรายการจองงาน</div>`;
+                return;
+            }
+
+            const statusBadge = {
+                open: { text: 'รอช่างในพื้นที่กดรับงาน', color: 'bg-amber-100 text-amber-800 border-amber-300', icon: 'fa-clock' },
+                accepted: { text: 'ช่างรับงานแล้ว • เตรียมเข้าพื้นที่', color: 'bg-blue-100 text-blue-800 border-blue-300', icon: 'fa-user-check' },
+                working: { text: 'ช่างกำลังปฏิบัติงานหน้าแปลง', color: 'bg-purple-100 text-purple-800 border-purple-300', icon: 'fa-person-digging' },
+                completed: { text: 'งานเสร็จสิ้นเรียบร้อย', color: 'bg-green-100 text-green-800 border-green-300', icon: 'fa-circle-check' }
+            };
+
+            list.innerHTML = myOrders.map(job => {
+                const st = statusBadge[job.status];
+                return `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-500">${job.id}</span>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${st.color} flex items-center gap-1">
+                                <i class="fa-solid ${st.icon}"></i> ${st.text}
+                            </span>
+                        </div>
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-base text-slate-800">${job.serviceName} • ${job.areaText}</h4>
+                                <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-farm-600"></i> ${job.location}</p>
+                                <p class="text-xs text-slate-500"><i class="fa-regular fa-calendar text-farm-600"></i> ${job.date} (${job.time})</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-lg font-bold text-farm-700">฿${job.price.toLocaleString()}</span>
+                            </div>
+                        </div>
+                        ${job.status !== 'open' ? `
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs flex items-center justify-between">
+                                <span class="text-slate-600"><i class="fa-solid fa-helmet-safety text-farm-600"></i> ผู้รับงาน: <strong>ช่างเอก ทีมงานสวนอำเภอ</strong></span>
+                                <a href="tel:0800000000" class="text-farm-700 font-bold underline">โทรหาช่าง</a>
+                            </div>
+                        ` : `
+                            <div class="text-[11px] text-slate-400 bg-slate-50 p-2 rounded-lg text-center">
+                                💡 ลองกดสลับไปโหมด <strong>"สำหรับช่างรับงาน"</strong> ด้านบน เพื่อกดรับงานนี้ได้ทันที
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =========================================================
+        // ฝั่งผู้ให้บริการ / ช่าง (PROVIDER LOGIC)
+        // =========================================================
+
+        function switchProviderTab(tab) {
+            state.providerTab = tab;
+            const tabAvail = document.getElementById('prov-tab-available');
+            const tabMy = document.getElementById('prov-tab-myjobs');
+            const listAvail = document.getElementById('provider-available-list');
+            const listMy = document.getElementById('provider-myjobs-list');
+
+            if (tab === 'available') {
+                tabAvail.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-farm-800 shadow-sm flex items-center justify-center gap-1.5';
+                tabMy.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 flex items-center justify-center gap-1.5';
+                listAvail.classList.remove('hidden');
+                listMy.classList.add('hidden');
+            } else {
+                tabMy.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-farm-800 shadow-sm flex items-center justify-center gap-1.5';
+                tabAvail.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 flex items-center justify-center gap-1.5';
+                listMy.classList.remove('hidden');
+                listAvail.classList.add('hidden');
+            }
+            renderProviderLists();
+        }
+
+        function renderProviderLists() {
+            document.getElementById('provider-credit-balance').textContent = `฿${state.providerCredit.toLocaleString()}`;
+
+            const openJobs = state.jobs.filter(j => j.status === 'open');
+            const myJobs = state.jobs.filter(j => j.status !== 'open');
+
+            document.getElementById('badge-available-count').textContent = openJobs.length;
+            document.getElementById('badge-myjobs-count').textContent = myJobs.length;
+
+            // 1. Render งานใหม่รอรับ
+            const availContainer = document.getElementById('provider-available-list');
+            if (openJobs.length === 0) {
+                availContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+                        <div class="text-3xl text-slate-300"><i class="fa-solid fa-mug-hot"></i></div>
+                        <p class="text-sm font-semibold text-slate-600">ยังไม่มีงานใหม่รอรับในขณะนี้</p>
+                        <p class="text-xs text-slate-400">ลองสลับไปโหมด "สำหรับลูกค้า" เพื่อทดสอบกดจองงานใหม่เข้ามา</p>
+                    </div>
+                `;
+            } else {
+                availContainer.innerHTML = openJobs.map(job => {
+                    const gpFee = Math.round(job.price * 0.10); // หัก GP 10%
+                    const canAfford = state.providerCredit >= gpFee;
+
+                    return `
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <span class="inline-block text-[11px] font-bold bg-farm-100 text-farm-800 px-2 py-0.5 rounded-md mb-1">${job.id} • งานใหม่</span>
+                                    <h4 class="text-base font-bold text-slate-800">${job.serviceName} (${job.areaText})</h4>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-slate-400 block">ค่าจ้างรับจากลูกค้า</span>
+                                    <span class="text-xl font-bold text-farm-700">฿${job.price.toLocaleString()}</span>
+                                </div>
+                            </div>
+
+                            <div class="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl">
+                                <p><i class="fa-solid fa-location-dot text-red-500 w-4"></i> <strong>พื้นที่:</strong> ${job.location}</p>
+                                <p><i class="fa-regular fa-clock text-farm-600 w-4"></i> <strong>นัดหมาย:</strong> ${job.date} | ${job.time}</p>
+                                <p><i class="fa-solid fa-note-sticky text-amber-500 w-4"></i> <strong>หมายเหตุ:</strong> ${job.note}</p>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+                                <div class="text-xs">
+                                    <span class="text-slate-500">หักเครดิต GP 10%:</span>
+                                    <strong class="text-red-600 text-sm">-฿${gpFee.toLocaleString()}</strong>
+                                </div>
+                                <button onclick="acceptJob('${job.id}')"
+                                    class="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow transition flex items-center gap-1.5 ${
+                                        canAfford 
+                                        ? 'bg-farm-600 hover:bg-farm-700 text-white active:scale-95' 
+                                        : 'bg-amber-500 hover:bg-amber-600 text-slate-900'
+                                    }">
+                                    <i class="fa-solid ${canAfford ? 'fa-hand-pointer' : 'fa-wallet'}"></i>
+                                    ${canAfford ? 'กดรับงานนี้' : 'เครดิตไม่พอ (เติมเงิน)'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 2. Render งานของฉัน (กำลังทำ / เสร็จสิ้น)
+            const myContainer = document.getElementById('provider-myjobs-list');
+            if (myJobs.length === 0) {
+                myContainer.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">คุณยังไม่มีรายการงานที่กดรับ</div>`;
+            } else {
+                myContainer.innerHTML = myJobs.map(job => {
+                    const gpFee = Math.round(job.price * 0.10);
+                    const netIncome = job.price - gpFee;
+
+                    let actionButton = '';
+                    if (job.status === 'accepted') {
+                        actionButton = `
+                            <button onclick="updateJobStatus('${job.id}', 'working')" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-play"></i> ถึงหน้างานแล้ว (เริ่มปฏิบัติงาน)
+                            </button>
+                        `;
+                    } else if (job.status === 'working') {
+                        actionButton = `
+                            <button onclick="updateJobStatus('${job.id}', 'completed')" class="w-full py-2.5 bg-farm-600 hover:bg-farm-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-camera"></i> แนบรูปส่งงาน & ปิดจ็อบรับเงินสด
+                            </button>
+                        `;
+                    } else {
+                        actionButton = `
+                            <div class="bg-green-50 border border-green-200 text-green-800 text-xs p-2.5 rounded-xl flex justify-between items-center font-semibold">
+                                <span><i class="fa-solid fa-circle-check"></i> ปิดจ็อบสำเร็จ (หัก GP ฿${gpFee})</span>
+                                <span>กำไรสุทธิ ฿${netIncome.toLocaleString()}</span>
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs font-bold text-slate-500">${job.id}</span>
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-md ${
+                                    job.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                                }">
+                                    ${job.status === 'accepted' ? 'เตรียมเข้าพื้นที่' : job.status === 'working' ? 'กำลังทำงาน' : 'เสร็จสิ้น'}
+                                </span>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-base text-slate-800">${job.serviceName} • ${job.areaText}</h4>
+                                <p class="text-xs text-slate-600 mt-1"><i class="fa-solid fa-user text-farm-600"></i> ลูกค้า: <strong>${job.customerName}</strong> (${job.customerPhone})</p>
+                                <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-red-500"></i> ${job.location}</p>
+                            </div>
+                            <div class="flex justify-between items-center text-xs bg-slate-50 p-2.5 rounded-xl">
+                                <span>เก็บเงินสดหน้างาน: <strong class="text-base text-slate-800">฿${job.price.toLocaleString()}</strong></span>
+                                <span class="text-slate-500">หักเครดิตแล้ว ฿${gpFee}</span>
+                            </div>
+                            ${actionButton}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 12. ช่างกดรับงาน + ตรวจสอบและหักเครดิต 10%
+        function acceptJob(jobId) {
+            const job = state.jobs.find(j => j.id === jobId);
+            if (!job) return;
+
+            const gpFee = Math.round(job.price * 0.10);
+
+            // ตรวจสอบว่าเครดิตพอหัก 10% หรือไม่
+            if (state.providerCredit < gpFee) {
+                showToast(`เครดิตไม่พอ (ต้องการ ฿${gpFee}) กรุณาเติมเครดิตก่อนรับงาน`, 'warning');
+                openTopupModal();
+                return;
+            }
+
+            // หักเครดิตและเปลี่ยนสถานะงาน
+            state.providerCredit -= gpFee;
+            job.status = 'accepted';
+
+            showToast(`รับงาน ${job.id} สำเร็จ! หักเครดิต GP ฿${gpFee}`, 'success');
+            switchProviderTab('myjobs');
+            renderAll();
+        }
+
+        // 13. อัปเดตสถานะการทำงานของช่าง
+        function updateJobStatus(jobId, newStatus) {
+            const job = state.jobs.find(j => j.id === jobId);
+            if (!job) return;
+
+            job.status = newStatus;
+            if (newStatus === 'working') {
+                showToast(`อัปเดตสถานะ: กำลังปฏิบัติงาน ${job.id}`, 'success');
+            } else if (newStatus === 'completed') {
+                showToast(`ส่งงานและปิดจ็อบ ${job.id} เรียบร้อย!`, 'success');
+            }
+            renderAll();
+        }
+
+        // 14. จัดการ Modal เติมเครดิตช่าง
+        function openTopupModal() {
+            document.getElementById('topup-modal').classList.remove('hidden');
+        }
+        function closeTopupModal() {
+            document.getElementById('topup-modal').classList.add('hidden');
+        }
+        function selectTopupAmount(amt) {
+            state.selectedTopupAmount = amt;
+            document.getElementById('selected-topup-text').textContent = `฿${amt.toLocaleString()}`;
+            
+            document.querySelectorAll('.topup-amt-btn').forEach(btn => {
+                if (parseInt(btn.dataset.amt) === amt) {
+                    btn.className = 'topup-amt-btn py-2.5 rounded-xl border-2 border-farm-600 bg-farm-50 text-farm-800 font-bold text-sm';
+                } else {
+                    btn.className = 'topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm';
+                }
+            });
+        }
+        function confirmTopup() {
+            state.providerCredit += state.selectedTopupAmount;
+            closeTopupModal();
+            showToast(`เติมเครดิต +฿${state.selectedTopupAmount.toLocaleString()} สำเร็จ!`, 'success');
+            renderAll();
+        }
+
+        // 15. Render ภาพรวมทั้งหมด
+        function renderAll() {
+            renderCustomerOrders();
+            renderProviderLists();
+        }
+
+        // รีเซ็ตข้อมูลเริ่มต้น
+        function resetDemoData() {
+            location.reload();
+        }
+    </script>
+</body>
+</html>
