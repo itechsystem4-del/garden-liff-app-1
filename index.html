@@ -296,4 +296,485 @@
         <div id="topup-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
             <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
                 <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-                    <h3 class="text-base font-bold text-slate-800 flex items-center gap
+                    <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-qrcode text-farm-600"></i> เติมเครดิตเข้ากระเป๋าช่าง
+                    </h3>
+                    <button type="button" onclick="closeTopupModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <p class="text-xs text-slate-500">เลือกจำนวนเงินที่ต้องการเติม (จำลองการเติมเครดิตสำหรับทดสอบ)</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="selectTopupAmount(300)" class="topup-amt-btn py-2.5 rounded-xl border-2 border-farm-600 bg-farm-50 text-farm-800 font-bold text-sm" data-amt="300">+฿300</button>
+                    <button type="button" onclick="selectTopupAmount(500)" class="topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm" data-amt="500">+฿500</button>
+                    <button type="button" onclick="selectTopupAmount(1000)" class="topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm" data-amt="1000">+฿1,000</button>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                    <p class="text-xs text-slate-600">ยอดเติม: <strong id="selected-topup-text" class="text-lg text-farm-700">฿300</strong></p>
+                </div>
+                <button type="button" onclick="confirmTopup()" class="w-full py-3 bg-farm-600 hover:bg-farm-700 text-white font-bold rounded-xl shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i> ยืนยันเติมเครดิตทันที
+                </button>
+            </div>
+        </div>
+
+        <footer class="fixed bottom-0 w-full max-w-md bg-white border-t border-slate-200 px-4 py-2 text-[11px] text-slate-500 flex items-center justify-between z-20">
+            <span class="flex items-center gap-1.5">
+                <i class="fa-solid fa-database text-farm-600"></i> บันทึกข้อมูลในเครื่อง (localStorage)
+            </span>
+            <button type="button" onclick="resetDemoData()" class="text-slate-400 hover:text-red-500 underline">รีเซ็ตข้อมูลจำลอง</button>
+        </footer>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'garden_liff_app_state_v2';
+
+        const APPROVED_PROVIDERS = [
+            { phone: '0812345678', pin: '1234', name: 'ช่างเอก ทีมงานสวนอำเภอ', specialty: 'ตัดหญ้า • เคลียร์พื้นที่ • แต่งกิ่ง' },
+            { phone: '0898765432', pin: '5678', name: 'ช่างต้อม รถไถและแรงงาน', specialty: 'รถไถ • ปรับหน้าดิน • แรงงานคน' }
+        ];
+
+        const SERVICES = [
+            { id: 'grass', name: 'ตัดหญ้า', icon: 'fa-fan', baseRatePerRai: 1200 },
+            { id: 'pruning', name: 'ตัดแต่งกิ่ง', icon: 'fa-tree', baseRatePerRai: 1500 },
+            { id: 'clearing', name: 'เคลียร์พื้นที่/ป่า', icon: 'fa-shovels', baseRatePerRai: 2500 },
+            { id: 'tractor', name: 'บริการรถไถ', icon: 'fa-tractor', baseRatePerRai: 1000 },
+            { id: 'labor', name: 'แรงงานคน', icon: 'fa-people-carry-box', baseRatePerRai: 800 }
+        ];
+
+        function getDefaultState() {
+            return {
+                currentRole: 'customer',
+                customerTab: 'book',
+                providerTab: 'available',
+                selectedServiceId: 'grass',
+                loggedInProvider: null,
+                providerCredit: 500,
+                selectedTopupAmount: 300,
+                gpsAttached: false,
+                jobs: [
+                    {
+                        id: 'JOB-101',
+                        serviceId: 'grass',
+                        serviceName: 'ตัดหญ้า',
+                        areaText: '2 ไร่ (ปกติ)',
+                        addressDetail: '45/2 หมู่ 3 ซอยสวนผัก',
+                        location: 'ต.ลำโพ อ.บางบัวทอง',
+                        date: '2026-12-15',
+                        time: 'ช่วงเช้า (08:00 - 12:00)',
+                        customerName: 'คุณวิชัย',
+                        customerPhone: '081-555-1234',
+                        note: 'รถกระบะเข้าถึงหน้าแปลงได้',
+                        price: 2400,
+                        gpFee: 240,
+                        status: 'available',
+                        providerName: null,
+                        providerPhone: null
+                    },
+                    {
+                        id: 'JOB-102',
+                        serviceId: 'tractor',
+                        serviceName: 'บริการรถไถ',
+                        areaText: '3 ไร่ (ค่อนข้างรก)',
+                        addressDetail: 'แปลงที่ดินติดทางลูกรัง',
+                        location: 'ต.วังหมี อ.วังน้ำเขียว',
+                        date: '2026-12-16',
+                        time: 'ทั้งวัน / ตามตกลง',
+                        customerName: 'คุณสมศรี',
+                        customerPhone: '089-444-7890',
+                        note: 'ต้องการไถพรวนเตรียมปลูกพืชสวน',
+                        price: 3900,
+                        gpFee: 390,
+                        status: 'available',
+                        providerName: null,
+                        providerPhone: null
+                    }
+                ]
+            };
+        }
+
+        let state = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? { ...getDefaultState(), ...JSON.parse(raw) } : getDefaultState();
+            } catch (e) {
+                return getDefaultState();
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const bg = type === 'error' ? 'bg-red-600' : 'bg-farm-800';
+            container.innerHTML = `<div class="toast-enter ${bg} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2">
+                <i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i>
+                <span>${msg}</span>
+            </div>`;
+            setTimeout(() => { container.innerHTML = ''; }, 2800);
+        }
+
+        function formatMoney(num) {
+            return '฿' + Number(num || 0).toLocaleString('th-TH');
+        }
+
+        function switchRole(role) {
+            state.currentRole = role;
+            saveState();
+
+            const btnCust = document.getElementById('btn-role-customer');
+            const btnProv = document.getElementById('btn-role-provider');
+            const viewCust = document.getElementById('view-customer');
+            const viewProv = document.getElementById('view-provider');
+
+            if (role === 'customer') {
+                btnCust.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-white text-farm-900 shadow';
+                btnProv.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-farm-100 hover:text-white';
+                viewCust.classList.remove('hidden');
+                viewProv.classList.add('hidden');
+            } else {
+                btnProv.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-white text-farm-900 shadow';
+                btnCust.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-farm-100 hover:text-white';
+                viewProv.classList.remove('hidden');
+                viewCust.classList.add('hidden');
+            }
+            renderAll();
+        }
+
+        function switchCustomerTab(tab) {
+            state.customerTab = tab;
+            saveState();
+            const form = document.getElementById('booking-form');
+            const list = document.getElementById('customer-orders-list');
+            const tabBook = document.getElementById('cust-tab-book');
+            const tabOrders = document.getElementById('cust-tab-orders');
+
+            if (tab === 'book') {
+                form.classList.remove('hidden');
+                list.classList.add('hidden');
+                tabBook.className = 'flex-1 pb-2.5 border-b-2 border-farm-600 text-farm-700 flex items-center justify-center gap-1.5';
+                tabOrders.className = 'flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5';
+            } else {
+                form.classList.add('hidden');
+                list.classList.remove('hidden');
+                tabOrders.className = 'flex-1 pb-2.5 border-b-2 border-farm-600 text-farm-700 flex items-center justify-center gap-1.5';
+                tabBook.className = 'flex-1 pb-2.5 border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5';
+                renderCustomerOrders();
+            }
+        }
+
+        function renderServiceOptions() {
+            const wrap = document.getElementById('service-options');
+            wrap.innerHTML = SERVICES.map(srv => {
+                const active = state.selectedServiceId === srv.id;
+                return `<button type="button" onclick="selectService('${srv.id}')" class="p-3 rounded-xl border-2 text-left transition flex items-start gap-2.5 ${active ? 'border-farm-600 bg-farm-50 text-farm-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}">
+                    <i class="fa-solid ${srv.icon} mt-0.5 ${active ? 'text-farm-600' : 'text-slate-400'}"></i>
+                    <div>
+                        <div class="text-xs sm:text-sm font-bold">${srv.name}</div>
+                        <div class="text-[11px] text-slate-500">${formatMoney(srv.baseRatePerRai)}/ไร่</div>
+                    </div>
+                </button>`;
+            }).join('');
+        }
+
+        function selectService(id) {
+            state.selectedServiceId = id;
+            saveState();
+            renderServiceOptions();
+            calculateEstimate();
+        }
+
+        function calculateEstimate() {
+            const srv = SERVICES.find(s => s.id === state.selectedServiceId) || SERVICES[0];
+            const amt = Math.max(0.5, parseFloat(document.getElementById('area-amount').value) || 1);
+            const unit = document.getElementById('area-unit').value;
+            const cond = parseFloat(document.getElementById('area-condition').value) || 1;
+
+            const factor = unit === 'rai' ? 1 : unit === 'ngan' ? 0.25 : 0.0025;
+            const total = Math.max(500, Math.round((amt * factor * srv.baseRatePerRai * cond) / 10) * 10);
+
+            document.getElementById('estimated-price-display').textContent = formatMoney(total);
+            document.getElementById('rate-description').textContent = `${srv.name} • เรทฐาน ${formatMoney(srv.baseRatePerRai)}/ไร่`;
+            return total;
+        }
+
+        function simulateGPS() {
+            state.gpsAttached = true;
+            saveState();
+            document.getElementById('gps-coords-text').classList.remove('hidden');
+            showToast('แนบพิกัด GPS หน้างานเรียบร้อยแล้ว');
+        }
+
+        function submitCustomerOrder(e) {
+            e.preventDefault();
+            const srv = SERVICES.find(s => s.id === state.selectedServiceId) || SERVICES[0];
+            const amt = document.getElementById('area-amount').value;
+            const unitText = document.getElementById('area-unit').selectedOptions[0].text.split(' ')[0];
+            const condText = document.getElementById('area-condition').selectedOptions[0].text.split(' ')[0];
+            const price = calculateEstimate();
+            const gpFee = Math.round(price * 0.1);
+
+            const newJob = {
+                id: 'JOB-' + Math.floor(100 + Math.random() * 900),
+                serviceId: srv.id,
+                serviceName: srv.name,
+                areaText: `${amt} ${unitText} (${condText})`,
+                addressDetail: document.getElementById('job-address-detail').value.trim(),
+                location: document.getElementById('job-location').value.trim(),
+                date: document.getElementById('job-date').value,
+                time: document.getElementById('job-time').value,
+                customerName: document.getElementById('cust-name').value.trim(),
+                customerPhone: document.getElementById('cust-phone').value.trim(),
+                note: document.getElementById('job-note').value.trim(),
+                price,
+                gpFee,
+                status: 'available',
+                providerName: null,
+                providerPhone: null
+            };
+
+            state.jobs.unshift(newJob);
+            state.gpsAttached = false;
+            saveState();
+
+            e.target.reset();
+            document.getElementById('job-date').valueAsDate = new Date();
+            document.getElementById('gps-coords-text').classList.add('hidden');
+            calculateEstimate();
+
+            showToast(`ส่งคำขอ ${newJob.id} เรียบร้อยแล้ว!`);
+            switchCustomerTab('orders');
+            updateCounts();
+        }
+
+        function renderCustomerOrders() {
+            const box = document.getElementById('customer-orders-list');
+            if (!state.jobs.length) {
+                box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500">ยังไม่มีรายการงาน</div>`;
+                return;
+            }
+            box.innerHTML = state.jobs.map(job => {
+                const isTaken = job.status === 'accepted';
+                return `<div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500">#${job.id} • ${job.serviceName}</span>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isTaken ? 'bg-farm-100 text-farm-800' : 'bg-amber-100 text-amber-800'}">
+                            ${isTaken ? 'ช่างรับงานแล้ว' : 'รอช่างรับงาน'}
+                        </span>
+                    </div>
+                    <div class="text-sm font-bold text-slate-800">${job.areaText} — ${formatMoney(job.price)}</div>
+                    <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
+                    <div class="text-xs text-slate-500"><i class="fa-regular fa-calendar mr-1"></i>${job.date} • ${job.time}</div>
+                    ${isTaken ? `<div class="text-xs bg-farm-50 text-farm-800 p-2 rounded-xl font-medium">ช่างผู้รับงาน: ${job.providerName} (${job.providerPhone})</div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function fillDemoProvider(phone, pin) {
+            document.getElementById('prov-login-phone').value = phone;
+            document.getElementById('prov-login-pin').value = pin;
+        }
+
+        function handleProviderLogin(e) {
+            e.preventDefault();
+            const phone = document.getElementById('prov-login-phone').value.trim();
+            const pin = document.getElementById('prov-login-pin').value.trim();
+
+            const found = APPROVED_PROVIDERS.find(p => p.phone === phone && p.pin === pin);
+            if (!found) {
+                showToast('เบอร์โทรหรือรหัส PIN 4 หลักไม่ถูกต้อง', 'error');
+                return;
+            }
+
+            state.loggedInProvider = { phone: found.phone, name: found.name, specialty: found.specialty };
+            saveState();
+            showToast(`ยินดีต้อนรับ ${found.name}`);
+            renderProviderSection();
+        }
+
+        function handleProviderLogout() {
+            state.loggedInProvider = null;
+            saveState();
+            document.getElementById('provider-login-form').reset();
+            showToast('ออกจากระบบช่างแล้ว');
+            renderProviderSection();
+        }
+
+        function renderProviderSection() {
+            const gate = document.getElementById('provider-login-gate');
+            const space = document.getElementById('provider-workspace');
+
+            if (!state.loggedInProvider) {
+                gate.classList.remove('hidden');
+                space.classList.add('hidden');
+                return;
+            }
+
+            gate.classList.add('hidden');
+            space.classList.remove('hidden');
+
+            document.getElementById('logged-provider-name').textContent = state.loggedInProvider.name;
+            document.getElementById('logged-provider-phone').textContent = `${state.loggedInProvider.phone} • อนุมัติแล้ว`;
+            document.getElementById('provider-credit-balance').textContent = formatMoney(state.providerCredit);
+
+            switchProviderTab(state.providerTab);
+            renderProviderJobs();
+            updateCounts();
+        }
+
+        function switchProviderTab(tab) {
+            state.providerTab = tab;
+            saveState();
+            const tabAvail = document.getElementById('prov-tab-available');
+            const tabMy = document.getElementById('prov-tab-myjobs');
+            const listAvail = document.getElementById('provider-available-list');
+            const listMy = document.getElementById('provider-myjobs-list');
+
+            if (tab === 'available') {
+                listAvail.classList.remove('hidden');
+                listMy.classList.add('hidden');
+                tabAvail.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-farm-800 shadow-sm flex items-center justify-center gap-1.5';
+                tabMy.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 flex items-center justify-center gap-1.5';
+            } else {
+                listMy.classList.remove('hidden');
+                listAvail.classList.add('hidden');
+                tabMy.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-farm-800 shadow-sm flex items-center justify-center gap-1.5';
+                tabAvail.className = 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 flex items-center justify-center gap-1.5';
+            }
+        }
+
+        function renderProviderJobs() {
+            const availJobs = state.jobs.filter(j => j.status === 'available');
+            const myJobs = state.jobs.filter(j => j.status === 'accepted' && state.loggedInProvider && j.providerPhone === state.loggedInProvider.phone);
+
+            document.getElementById('provider-available-list').innerHTML = availJobs.length ? availJobs.map(job => `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-[11px] font-bold bg-farm-100 text-farm-800 px-2 py-0.5 rounded">${job.serviceName}</span>
+                            <span class="text-xs text-slate-400 ml-1">#${job.id}</span>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-base font-bold text-farm-700">${formatMoney(job.price)}</div>
+                            <div class="text-[11px] text-amber-700 font-medium">ค่า GP 10%: ${formatMoney(job.gpFee)}</div>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-700 font-medium">${job.areaText} • ${job.date} (${job.time})</div>
+                    <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
+                    ${job.note ? `<div class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg">หมายเหตุ: ${job.note}</div>` : ''}
+                    <button type="button" onclick="acceptJob('${job.id}')" class="w-full py-2.5 bg-farm-600 hover:bg-farm-700 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-hand-pointer"></i> รับงานนี้ (หักเครดิต ${formatMoney(job.gpFee)})
+                    </button>
+                </div>
+            `).join('') : `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500">ไม่มีงานใหม่รอรับในขณะนี้</div>`;
+
+            document.getElementById('provider-myjobs-list').innerHTML = myJobs.length ? myJobs.map(job => {
+                const mapQuery = encodeURIComponent(`${job.addressDetail} ${job.location}`);
+                return `<div class="bg-white p-4 rounded-2xl border border-farm-200 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-farm-800">#${job.id} • ${job.serviceName}</span>
+                        <span class="text-sm font-bold text-farm-700">${formatMoney(job.price)}</span>
+                    </div>
+                    <div class="text-xs text-slate-700">ลูกค้า: <strong>${job.customerName}</strong> • โทร <a href="tel:${job.customerPhone}" class="text-farm-700 underline font-semibold">${job.customerPhone}</a></div>
+                    <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-farm-600 mr-1"></i>${job.addressDetail}, ${job.location}</div>
+                    <div class="text-xs text-slate-500">${job.date} • ${job.time}</div>
+                    <a href="https://www.google.com/maps/search/?api=1&query=${mapQuery}" target="_blank" class="inline-flex items-center gap-1 text-xs font-semibold text-farm-700 bg-farm-50 px-3 py-1.5 rounded-lg border border-farm-200">
+                        <i class="fa-solid fa-map-location-dot"></i> เปิดแผนที่นำทาง
+                    </a>
+                </div>`;
+            }).join('') : `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500">ยังไม่มีงานที่คุณรับไว้</div>`;
+        }
+
+        function acceptJob(jobId) {
+            if (!state.loggedInProvider) return;
+            const job = state.jobs.find(j => j.id === jobId);
+            if (!job || job.status !== 'available') {
+                showToast('งานนี้ถูกรับไปแล้ว', 'error');
+                renderProviderJobs();
+                return;
+            }
+            if (state.providerCredit < job.gpFee) {
+                showToast('เครดิตไม่เพียงพอ กรุณาเติมเครดิตก่อนรับงาน', 'error');
+                openTopupModal();
+                return;
+            }
+
+            state.providerCredit -= job.gpFee;
+            job.status = 'accepted';
+            job.providerName = state.loggedInProvider.name;
+            job.providerPhone = state.loggedInProvider.phone;
+            saveState();
+
+            showToast(`รับงาน ${job.id} สำเร็จ (หัก GP ${formatMoney(job.gpFee)})`);
+            renderProviderSection();
+            switchProviderTab('myjobs');
+        }
+
+        function openTopupModal() {
+            document.getElementById('topup-modal').classList.remove('hidden');
+            selectTopupAmount(state.selectedTopupAmount || 300);
+        }
+
+        function closeTopupModal() {
+            document.getElementById('topup-modal').classList.add('hidden');
+        }
+
+        function selectTopupAmount(amt) {
+            state.selectedTopupAmount = amt;
+            document.getElementById('selected-topup-text').textContent = formatMoney(amt);
+            document.querySelectorAll('.topup-amt-btn').forEach(btn => {
+                const active = Number(btn.dataset.amt) === amt;
+                btn.className = active
+                    ? 'topup-amt-btn py-2.5 rounded-xl border-2 border-farm-600 bg-farm-50 text-farm-800 font-bold text-sm'
+                    : 'topup-amt-btn py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-sm';
+            });
+        }
+
+        function confirmTopup() {
+            const amt = state.selectedTopupAmount || 300;
+            state.providerCredit += amt;
+            saveState();
+            closeTopupModal();
+            showToast(`เติมเครดิต ${formatMoney(amt)} เรียบร้อยแล้ว`);
+            renderProviderSection();
+        }
+
+        function updateCounts() {
+            document.getElementById('customer-order-count').textContent = state.jobs.length;
+            const avail = state.jobs.filter(j => j.status === 'available').length;
+            const mine = state.jobs.filter(j => j.status === 'accepted' && state.loggedInProvider && j.providerPhone === state.loggedInProvider.phone).length;
+            document.getElementById('badge-available-count').textContent = avail;
+            document.getElementById('badge-myjobs-count').textContent = mine;
+        }
+
+        function resetDemoData() {
+            localStorage.removeItem(STORAGE_KEY);
+            state = getDefaultState();
+            saveState();
+            showToast('รีเซ็ตข้อมูลจำลองเรียบร้อยแล้ว');
+            renderAll();
+        }
+
+        function renderAll() {
+            renderServiceOptions();
+            calculateEstimate();
+            renderCustomerOrders();
+            renderProviderSection();
+            updateCounts();
+        }
+
+        (function init() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('role') === 'provider') {
+                state.currentRole = 'provider';
+            }
+            document.getElementById('job-date').valueAsDate = new Date();
+            switchRole(state.currentRole);
+        })();
+    </script>
+</body>
+</html>
